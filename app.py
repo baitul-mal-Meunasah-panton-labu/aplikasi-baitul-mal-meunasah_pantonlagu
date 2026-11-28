@@ -3,7 +3,6 @@ import pandas as pd
 import streamlit as st
 
 # --- PENGATURAN PASSWORD ADMIN ---
-# Ganti kata sandi di bawah ini sesuai keinginan pengurus Baitul Mal
 PASSWORD_ADMIN = "pantonlabu2026"
 
 # 1. Inisialisasi Database Lokal
@@ -113,13 +112,13 @@ elif pilihan == "Kalkulator Zakat":
         else:
             st.warning("Hasil panen belum mencapai nisab 653 kg.")
 
-# --- MENU 3: INPUT ZAKAT / INFAK (KHUSUS ADMIN) ---
+# --- MENU 3: INPUT & KELOLA ZAKAT / INFAK (KHUSUS ADMIN) ---
 elif pilihan == "Input Zakat/Infak (Admin)":
     st.write("### ✍️ Pencatatan Dana Masuk (Khusus Pengurus)")
     sandi = st.text_input("Masukkan Kata Sandi Pengurus Baitul Mal:", type="password")
     
     if sandi == PASSWORD_ADMIN:
-        with st.form("form_zis"):
+        with st.form("form_zis", clear_on_submit=True):
             nama = st.text_input("Nama Muzakki (Pembayar) / Hamba Allah")
             jenis = st.selectbox("Jenis Dana", ["Zakat Fitrah", "Zakat Maal", "Zakat Pertanian (Padi)", "Infak", "Sedekah"])
             jumlah = st.number_input("Nominal (Rp)", min_value=0, step=10000)
@@ -135,6 +134,20 @@ elif pilihan == "Input Zakat/Infak (Admin)":
                     st.success(f"Alhamdulillah! Berhasil mencatat {jenis} dari {nama} sebesar Rp {jumlah:,.0f}.")
                 else:
                     st.error("Harap isi nama dan nominal lebih dari 0.")
+
+        st.divider()
+        st.write("### 🗑️ Hapus Data Salah Input")
+        df_hapus = pd.read_sql_query("SELECT * FROM zis_masuk", conn)
+        if not df_hapus.empty:
+            st.dataframe(df_hapus, use_container_width=True)
+            opsi_hapus = [f"ID {row['id']} - {row['nama']} ({row['jenis']} Rp {row['jumlah']:,.0f})" for _, row in df_hapus.iterrows()]
+            pilih_hapus = st.selectbox("Pilih transaksi yang ingin dihapus:", opsi_hapus)
+            if st.button("Hapus Transaksi Terpilih"):
+                id_hapus = int(pilih_hapus.split(" ")[1])
+                c.execute("DELETE FROM zis_masuk WHERE id=?", (id_hapus,))
+                conn.commit()
+                st.warning("Data berhasil dihapus!")
+                st.rerun()
     elif sandi != "":
         st.error("Kata sandi salah! Hanya pengurus Baitul Mal yang dapat mengakses menu ini.")
 
@@ -145,7 +158,7 @@ elif pilihan == "Data & Penyaluran Mustahik (Admin)":
     
     if sandi == PASSWORD_ADMIN:
         with st.expander("➕ Tambah / Salurkan Bantuan ke Mustahik", expanded=True):
-            with st.form("form_mustahik"):
+            with st.form("form_mustahik", clear_on_submit=True):
                 nama_penerima = st.text_input("Nama Mustahik")
                 asnaf = st.selectbox("Kategori Asnaf", ["Fakir", "Miskin", "Amil", "Muallaf", "Riqab", "Gharimin", "Fisabilillah", "Ibnu Sabil"])
                 dusun = st.text_input("Nama Dusun / Lorong di Mns. Panton Labu")
@@ -165,6 +178,14 @@ elif pilihan == "Data & Penyaluran Mustahik (Admin)":
         df_mustahik = pd.read_sql_query("SELECT * FROM mustahik", conn)
         if not df_mustahik.empty:
             st.dataframe(df_mustahik, use_container_width=True)
+            opsi_hapus_m = [f"ID {row['id']} - {row['nama_penerima']} (Rp {row['nominal_bantuan']:,.0f})" for _, row in df_mustahik.iterrows()]
+            pilih_hapus_m = st.selectbox("Pilih data mustahik yang ingin dihapus:", opsi_hapus_m)
+            if st.button("Hapus Data Mustahik Terpilih"):
+                id_hapus_m = int(pilih_hapus_m.split(" ")[1])
+                c.execute("DELETE FROM mustahik WHERE id=?", (id_hapus_m,))
+                conn.commit()
+                st.warning("Data mustahik berhasil dihapus!")
+                st.rerun()
         else:
             st.info("Belum ada data mustahik yang terdaftar.")
     elif sandi != "":
